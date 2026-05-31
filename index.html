@@ -1,0 +1,1147 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Overseas Consumer Data Analysis — Amazon vs Etsy</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600&family=Source+Serif+4:ital,opsz,wght@0,8..60,300;0,8..60,400;0,8..60,500;1,8..60,400&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+  :root {
+    --sun-night: #150A25;
+    --sun-deep: #2D0E3A;
+    --sun-dusk: #5C1A4A;
+    --sun-ember: #8B2040;
+    --sun-flame: #C03020;
+    --sun-rust: #D85A18;
+    --sun-amber: #E8760A;
+    --sun-gold: #F5A623;
+    --sun-pale: #F5C060;
+    --sun-dawn: #FAD89A;
+    --sun-blush: #FDE8C4;
+    --sun-cream: #FFF3DF;
+    --nav-bg: rgba(21,10,37,0.92);
+    --card-bg: rgba(255,247,236,0.08);
+    --card-border: rgba(245,166,35,0.2);
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html { scroll-behavior: smooth; }
+  body {
+    font-family: 'Source Serif 4', Georgia, serif;
+    background: var(--sun-night);
+    color: var(--sun-cream);
+    line-height: 1.75;
+    overflow-x: hidden;
+  }
+  .sky-canvas {
+    position: fixed; inset: 0; z-index: 0;
+    background: linear-gradient(180deg, #0A0618 0%, #150A25 20%, #1E0C30 40%, #2A0D38 60%, #1C0820 80%, #0E0518 100%);
+    pointer-events: none;
+  }
+  .stars { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+  .star { position: absolute; background: #fff; border-radius: 50%; animation: twinkle var(--t) ease-in-out infinite; opacity: 0; }
+  @keyframes twinkle { 0%, 100% { opacity: 0; } 50% { opacity: var(--o); } }
+  .horizon-glow {
+    position: fixed; bottom: 0; left: 0; right: 0; height: 45vh; z-index: 0;
+    background: radial-gradient(ellipse 80% 50% at 50% 100%, rgba(180,80,20,0.18) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .content-wrapper { position: relative; z-index: 10; }
+  nav {
+    position: fixed; top: 0; left: 0; right: 0; z-index: 100;
+    background: var(--nav-bg); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid rgba(245,166,35,0.25);
+    padding: 0 1.5rem; height: 56px; display: flex; align-items: center;
+  }
+  .nav-brand { font-family: 'Playfair Display', serif; font-size: 14px; font-weight: 600; color: var(--sun-gold); letter-spacing: 0.04em; white-space: nowrap; margin-right: auto; text-decoration: none; }
+  .nav-links { display: flex; list-style: none; overflow-x: auto; scrollbar-width: none; }
+  .nav-links::-webkit-scrollbar { display: none; }
+  .nav-links a { display: block; padding: 0 12px; height: 56px; line-height: 56px; font-size: 12px; font-family: 'Source Serif 4', serif; font-weight: 400; color: rgba(250,216,154,0.75); text-decoration: none; white-space: nowrap; transition: color 0.2s; letter-spacing: 0.02em; }
+  .nav-links a:hover { color: var(--sun-gold); }
+  .hero { min-height: 100vh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 80px 2rem 4rem; position: relative; }
+  .hero-tag { font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(245,166,35,0.85); font-family: 'JetBrains Mono', monospace; margin-bottom: 1.5rem; font-weight: 500; }
+  .hero h1 { font-family: 'Playfair Display', serif; font-size: clamp(2rem, 5vw, 3.8rem); font-weight: 700; line-height: 1.15; color: #FFF8EE; text-shadow: 0 2px 24px rgba(0,0,0,0.5); max-width: 880px; margin-bottom: 1.25rem; }
+  .hero h1 em { font-style: italic; color: var(--sun-gold); }
+  .hero-sub { font-size: 16px; color: rgba(253,232,196,0.85); max-width: 620px; line-height: 1.7; margin-bottom: 2.5rem; }
+  .hero-badges { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-bottom: 3.5rem; }
+  .badge { padding: 5px 14px; border-radius: 100px; font-size: 12px; font-family: 'JetBrains Mono', monospace; font-weight: 500; letter-spacing: 0.04em; border: 1px solid; }
+  .badge-amber { background: rgba(245,160,35,0.15); color: var(--sun-gold); border-color: rgba(245,160,35,0.4); }
+  .badge-rose { background: rgba(201,76,10,0.15); color: #F5A060; border-color: rgba(201,76,10,0.4); }
+  .badge-purple { background: rgba(123,45,139,0.2); color: #D090F0; border-color: rgba(123,45,139,0.45); }
+  .scroll-hint { position: absolute; bottom: 2.5rem; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 6px; color: rgba(245,192,107,0.6); font-size: 11px; letter-spacing: 0.1em; text-transform: uppercase; font-family: 'JetBrains Mono', monospace; animation: bounce 2.4s ease-in-out infinite; }
+  @keyframes bounce { 0%, 100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(8px); } }
+  .section { padding: 5rem 0 4rem; position: relative; }
+  .section-inner { max-width: 1100px; margin: 0 auto; padding: 0 2rem; }
+  .section-label { font-family: 'JetBrains Mono', monospace; font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: rgba(245,166,35,0.75); margin-bottom: 0.75rem; }
+  .section-title { font-family: 'Playfair Display', serif; font-size: clamp(1.5rem, 3vw, 2.2rem); font-weight: 700; color: #FFF3DF; margin-bottom: 0.5rem; line-height: 1.2; }
+  .section-lead { font-size: 16px; color: rgba(253,232,196,0.8); max-width: 700px; line-height: 1.8; margin-bottom: 2.5rem; }
+  .divider { display: flex; align-items: center; gap: 1rem; margin: 0.5rem 0 2rem; }
+  .divider-line { flex: 1; height: 1px; background: linear-gradient(90deg, transparent, rgba(245,166,35,0.35), transparent); }
+  .divider-dot { width: 6px; height: 6px; border-radius: 50%; background: rgba(245,166,35,0.4); }
+  .method-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; margin-bottom: 2rem; }
+  .method-card { background: rgba(255,247,236,0.07); border: 1px solid rgba(245,166,35,0.18); border-radius: 12px; padding: 1.25rem 1.5rem; backdrop-filter: blur(6px); }
+  .method-card h4 { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 600; color: var(--sun-gold); margin-bottom: 0.5rem; }
+  .method-card p { font-size: 14px; color: rgba(253,232,196,0.8); line-height: 1.65; }
+  .team-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 1rem; margin-top: 1rem; }
+  .team-card { background: rgba(255,247,236,0.06); border: 1px solid rgba(245,166,35,0.15); border-radius: 10px; padding: 1rem 1.25rem; }
+  .team-role { font-size: 12px; font-family: 'JetBrains Mono', monospace; color: rgba(245,192,107,0.7); letter-spacing: 0.04em; margin-bottom: 4px; }
+  .team-name { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 600; color: var(--sun-pale); }
+  .cat-tabs { display: flex; gap: 4px; margin-bottom: 2rem; flex-wrap: wrap; border-bottom: 1px solid rgba(245,166,35,0.15); padding-bottom: 0.5rem; }
+  .cat-tab { padding: 10px 16px; border-radius: 8px 8px 0 0; border: none; background: transparent; color: rgba(245,192,107,0.65); font-size: 14px; font-family: 'Playfair Display', serif; font-weight: 500; cursor: pointer; transition: all 0.2s; border-bottom: 2px solid transparent; margin-bottom: -8px; }
+  .cat-tab:hover { color: var(--sun-gold); }
+  .cat-tab.active { color: var(--sun-gold); border-bottom-color: var(--sun-gold); background: rgba(245,166,35,0.08); }
+  .cat-pane { display: none; }
+  .cat-pane.active { display: block; animation: fadeIn 0.4s ease; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+  .platform-section { margin: 2.5rem 0; }
+  .platform-header { display: flex; align-items: center; gap: 12px; margin-bottom: 1.25rem; padding-bottom: 0.75rem; border-bottom: 1px solid rgba(245,166,35,0.15); }
+  .platform-icon { width: 36px; height: 36px; border-radius: 8px; display: flex; align-items: center; justify-content: center; font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 700; }
+  .icon-amazon { background: rgba(245,166,35,0.18); color: var(--sun-gold); border: 1px solid rgba(245,166,35,0.4); }
+  .icon-etsy { background: rgba(232,118,10,0.18); color: #FFB870; border: 1px solid rgba(232,118,10,0.4); }
+  .platform-name { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 600; color: var(--sun-cream); }
+  .platform-name .platform-tag { font-size: 12px; font-family: 'Source Serif 4', serif; font-weight: 400; color: rgba(245,192,107,0.6); margin-left: 8px; }
+  .product-card { background: rgba(255,247,236,0.06); border: 1px solid rgba(245,166,35,0.18); border-radius: 14px; padding: 1.5rem 1.75rem; margin-bottom: 1.25rem; backdrop-filter: blur(6px); transition: border-color 0.25s; }
+  .product-card:hover { border-color: rgba(245,166,35,0.35); }
+  .product-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(245,166,35,0.65); letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+  .product-title { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 600; color: var(--sun-cream); line-height: 1.4; margin-bottom: 0.75rem; }
+  .product-link { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: rgba(245,192,107,0.7); text-decoration: none; font-family: 'JetBrains Mono', monospace; margin-bottom: 1rem; word-break: break-all; }
+  .product-link:hover { color: var(--sun-gold); }
+  .product-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 1.25rem; }
+  .stat-box { background: rgba(0,0,0,0.2); border: 1px solid rgba(245,166,35,0.12); border-radius: 10px; padding: 12px 14px; }
+  .stat-icon { font-size: 13px; color: rgba(245,192,107,0.65); font-family: 'JetBrains Mono', monospace; letter-spacing: 0.04em; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+  .stat-value { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 700; color: var(--sun-gold); }
+  .stat-value.neg { color: #F0907A; }
+  .cat-bars { margin: 1rem 0 1.25rem; padding: 1rem 1.25rem; background: rgba(0,0,0,0.18); border-radius: 10px; border: 1px solid rgba(245,166,35,0.1); }
+  .cat-bars-title { font-size: 11px; font-family: 'JetBrains Mono', monospace; color: rgba(245,192,107,0.65); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 0.75rem; }
+  .cat-bar-row { display: flex; align-items: center; gap: 10px; margin-bottom: 6px; }
+  .cat-bar-label { width: 80px; flex-shrink: 0; font-size: 13px; color: rgba(253,232,196,0.85); font-family: 'Source Serif 4', serif; }
+  .cat-bar-track { flex: 1; height: 6px; background: rgba(255,255,255,0.08); border-radius: 100px; overflow: hidden; }
+  .cat-bar-fill { height: 100%; border-radius: 100px; background: linear-gradient(90deg, var(--sun-flame), var(--sun-gold)); transition: width 0.8s cubic-bezier(0.4,0,0.2,1); width: 0%; }
+  .cat-bar-val { width: 32px; text-align: right; font-size: 12px; color: rgba(245,192,107,0.85); font-family: 'JetBrains Mono', monospace; }
+  .product-analysis { font-size: 14px; color: rgba(253,232,196,0.85); line-height: 1.8; }
+  .product-analysis p { margin-bottom: 0.75rem; }
+  .product-analysis p:last-child { margin-bottom: 0; }
+  .callout { border-left: 3px solid; padding: 1rem 1.25rem; border-radius: 0 10px 10px 0; margin: 1.5rem 0; font-size: 14px; line-height: 1.75; }
+  .callout-amber { border-color: var(--sun-amber); background: rgba(245,166,35,0.1); color: rgba(253,232,196,0.9); }
+  .callout-title { font-family: 'Playfair Display', serif; font-size: 14px; font-weight: 600; color: var(--sun-pale); margin-bottom: 6px; letter-spacing: 0.02em; }
+  .callout strong { font-weight: 600; color: var(--sun-pale); }
+  .platform-summary { background: rgba(245,166,35,0.06); border: 1px dashed rgba(245,166,35,0.25); border-radius: 10px; padding: 1rem 1.25rem; margin: 1rem 0 1.5rem; font-size: 14px; color: rgba(253,232,196,0.85); line-height: 1.75; }
+  .platform-summary-title { font-family: 'Playfair Display', serif; font-size: 14px; font-weight: 600; color: var(--sun-pale); margin-bottom: 0.5rem; letter-spacing: 0.02em; }
+  .overall-summary { background: linear-gradient(135deg, rgba(245,166,35,0.1), rgba(123,45,139,0.08)); border: 1px solid rgba(245,166,35,0.25); border-radius: 14px; padding: 1.5rem 1.75rem; margin-top: 2rem; }
+  .overall-summary h4 { font-family: 'Playfair Display', serif; font-size: 17px; font-weight: 600; color: var(--sun-gold); margin-bottom: 0.75rem; }
+  .overall-summary ul { list-style: none; }
+  .overall-summary li { font-size: 14px; color: rgba(253,232,196,0.85); line-height: 1.75; margin-bottom: 8px; padding-left: 20px; position: relative; }
+  .overall-summary li::before { content: ''; position: absolute; left: 0; top: 14px; width: 8px; height: 1px; background: var(--sun-gold); }
+  .prompt-box { background: rgba(0,0,0,0.35); border: 1px solid rgba(245,166,35,0.18); border-radius: 12px; padding: 1.25rem 1.5rem; margin: 1.25rem 0; font-family: 'JetBrains Mono', monospace; font-size: 12.5px; color: rgba(253,232,196,0.78); line-height: 1.7; overflow-x: auto; white-space: pre-wrap; word-break: break-word; }
+  .prompt-box-label { display: inline-block; font-size: 10px; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.15em; text-transform: uppercase; color: var(--sun-gold); margin-bottom: 0.75rem; padding: 3px 10px; border-radius: 100px; background: rgba(245,166,35,0.12); border: 1px solid rgba(245,166,35,0.3); }
+  .review-explorer { background: rgba(0,0,0,0.25); border: 1px solid rgba(245,166,35,0.25); border-radius: 14px; padding: 1.5rem 1.75rem; margin: 1.5rem 0; }
+  .review-explorer-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 1.25rem; flex-wrap: wrap; gap: 12px; }
+  .review-explorer-title { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 600; color: var(--sun-gold); display: flex; align-items: center; gap: 8px; }
+  .review-count { font-family: 'JetBrains Mono', monospace; font-size: 12px; color: rgba(245,192,107,0.7); background: rgba(245,166,35,0.1); padding: 3px 10px; border-radius: 100px; border: 1px solid rgba(245,166,35,0.2); }
+  .review-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 1rem; }
+  .filter-btn { padding: 5px 12px; border-radius: 100px; border: 1px solid rgba(245,166,35,0.2); background: rgba(255,247,236,0.04); color: rgba(245,192,107,0.7); font-size: 12px; font-family: 'Source Serif 4', serif; cursor: pointer; transition: all 0.2s; }
+  .filter-btn:hover { border-color: rgba(245,166,35,0.5); color: var(--sun-gold); }
+  .filter-btn.active { background: rgba(245,166,35,0.18); border-color: rgba(245,166,35,0.5); color: var(--sun-gold); font-weight: 500; }
+  .review-list { max-height: 460px; overflow-y: auto; padding-right: 6px; scrollbar-width: thin; scrollbar-color: rgba(245,166,35,0.3) transparent; }
+  .review-list::-webkit-scrollbar { width: 6px; }
+  .review-list::-webkit-scrollbar-track { background: transparent; }
+  .review-list::-webkit-scrollbar-thumb { background: rgba(245,166,35,0.3); border-radius: 100px; }
+  .review-card { background: rgba(255,247,236,0.05); border: 1px solid rgba(245,166,35,0.1); border-radius: 10px; padding: 12px 16px; margin-bottom: 8px; }
+  .review-meta { display: flex; align-items: center; gap: 10px; margin-bottom: 8px; flex-wrap: wrap; font-size: 12px; }
+  .review-author { font-family: 'Playfair Display', serif; font-weight: 600; color: var(--sun-pale); font-size: 13px; }
+  .review-stars { color: var(--sun-gold); font-size: 13px; letter-spacing: 1px; }
+  .review-date { color: rgba(245,192,107,0.55); font-family: 'JetBrains Mono', monospace; font-size: 11px; }
+  .review-tag { padding: 2px 8px; border-radius: 100px; font-size: 10px; font-family: 'JetBrains Mono', monospace; letter-spacing: 0.04em; border: 1px solid; }
+  .tag-design { background: rgba(155,111,208,0.15); color: #D090F0; border-color: rgba(155,111,208,0.35); }
+  .tag-quality { background: rgba(245,166,35,0.15); color: var(--sun-gold); border-color: rgba(245,166,35,0.35); }
+  .tag-repurchase { background: rgba(96,180,120,0.15); color: #80E0A0; border-color: rgba(96,180,120,0.35); }
+  .tag-value { background: rgba(200,100,40,0.15); color: #FFB070; border-color: rgba(200,100,40,0.35); }
+  .tag-durability { background: rgba(120,160,220,0.15); color: #90B0E0; border-color: rgba(120,160,220,0.35); }
+  .review-sentiment { margin-left: auto; font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(245,192,107,0.7); }
+  .sent-pos { color: #80E0A0; }
+  .sent-neg { color: #F0907A; }
+  .review-body { font-size: 13.5px; color: rgba(253,232,196,0.85); line-height: 1.65; }
+  .chart-row { display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem; margin: 1.5rem 0; }
+  @media (max-width: 700px) { .chart-row { grid-template-columns: 1fr; } .product-stats { grid-template-columns: 1fr; } nav .nav-links a { padding: 0 8px; font-size: 11px; } }
+  .chart-box { background: rgba(255,247,236,0.06); border: 1px solid rgba(245,166,35,0.18); border-radius: 14px; padding: 1.25rem 1.5rem; backdrop-filter: blur(6px); }
+  .chart-box h4 { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 600; color: var(--sun-pale); margin-bottom: 1rem; }
+  .conclusion-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1.25rem; margin-top: 1.5rem; }
+  .conc-card { background: rgba(255,247,236,0.07); border: 1px solid rgba(245,166,35,0.18); border-radius: 12px; padding: 1.25rem 1.5rem; }
+  .conc-num { font-family: 'JetBrains Mono', monospace; font-size: 11px; color: rgba(245,166,35,0.6); letter-spacing: 0.1em; margin-bottom: 0.5rem; }
+  .conc-card h4 { font-family: 'Playfair Display', serif; font-size: 15px; font-weight: 600; color: var(--sun-pale); margin-bottom: 0.5rem; line-height: 1.3; }
+  .conc-card p { font-size: 13.5px; color: rgba(253,232,196,0.8); line-height: 1.7; }
+  footer { text-align: center; padding: 3rem 2rem; color: rgba(245,192,107,0.45); font-size: 12px; font-family: 'JetBrains Mono', monospace; border-top: 1px solid rgba(245,166,35,0.1); letter-spacing: 0.08em; }
+  @media (max-width: 768px) { .section { padding: 3rem 0 2.5rem; } .product-card { padding: 1.25rem; } .platform-section { margin: 2rem 0; } }
+</style>
+</head>
+<body>
+<div class="sky-canvas"></div>
+<div class="stars" id="stars"></div>
+<div class="horizon-glow"></div>
+<div class="content-wrapper">
+<nav>
+  <a href="#hero" class="nav-brand">Amazon × Etsy Sentiment</a>
+  <ul class="nav-links">
+    <li><a href="#method">방법론</a></li>
+    <li><a href="#cat-home">Home Decor</a></li>
+    <li><a href="#cat-beauty">Beauty</a></li>
+    <li><a href="#cat-office">Office</a></li>
+    <li><a href="#cat-kitchen">Kitchen</a></li>
+    <li><a href="#data-explorer">리뷰 데이터</a></li>
+    <li><a href="#conclusion">결론</a></li>
+  </ul>
+</nav>
+<section class="hero" id="hero">
+  <p class="hero-tag">Overseas Consumer Data · Star Rating × AI Sentiment</p>
+  <h1>Amazon vs <em>Etsy</em><br>해외 소비자 데이터<br>감성 분석</h1>
+  <p class="hero-sub">대량생산 제품(Amazon)과 핸드메이드 제품(Etsy)의 리뷰를 분석해, 한국 시장 진출을 위한 플랫폼별 마케팅 전략을 도출한다.</p>
+  <div class="hero-badges">
+    <span class="badge badge-amber">4 categories</span>
+    <span class="badge badge-rose">24 products</span>
+    <span class="badge badge-purple">AI sentiment + star rating</span>
+    <span class="badge badge-amber">100 review CSV embedded</span>
+  </div>
+  <div class="scroll-hint">
+    <span>Scroll</span>
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="none">
+      <path d="M8 3v10M4 9l4 4 4-4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+  </div>
+</section>
+
+<section class="section" id="method">
+  <div class="section-inner">
+    <p class="section-label">01 · 방법론</p>
+    <h2 class="section-title">데이터 수집과 분석 방법</h2>
+    <div class="divider"><div class="divider-line"></div><div class="divider-dot"></div><div class="divider-line"></div></div>
+    <p class="section-lead">We chose overseas consumer data by collecting things from Amazon and Etsy. Amazon sells mainly mass-produced products, and Etsy sells mainly handmade products by small shops. By doing this, not only we can analyze consumer data of mass products, but also hand-made products. It also teaches us how we can plan according to each shop.</p>
+    <div class="method-grid">
+      <div class="method-card"><h4>대량생산 — Amazon</h4><p>대중적인 mass-market 제품. 가격 경쟁력과 실용성 중심의 평가가 주를 이룬다.</p></div>
+      <div class="method-card"><h4>핸드메이드 — Etsy</h4><p>소규모 샵의 수공예 제품. 디자인, 장인정신, 선물 가치를 중심으로 평가된다.</p></div>
+      <div class="method-card"><h4>5가지 분류 기준</h4><p>물품의 질, 가성비, 내구도, 디자인, 재구매 의향 — 모든 측면을 cover하기 위한 카테고리.</p></div>
+    </div>
+    <h3 style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--sun-pale);margin-top:2rem;margin-bottom:0.75rem;">팀 구성</h3>
+    <div class="team-grid">
+      <div class="team-card"><div class="team-role">HOME DECOR &amp; INTERIOR</div><div class="team-name">김민주</div></div>
+      <div class="team-card"><div class="team-role">BEAUTY &amp; WELLNESS</div><div class="team-name">황다연</div></div>
+      <div class="team-card"><div class="team-role">OFFICE SUPPLIES</div><div class="team-name">박준서</div></div>
+      <div class="team-card"><div class="team-role">KITCHEN &amp; COOKING GADGETS</div><div class="team-name">우재성</div></div>
+    </div>
+    <h3 style="font-family:'Playfair Display',serif;font-size:1.2rem;color:var(--sun-pale);margin-top:2.5rem;margin-bottom:0.75rem;">텍스트 마이닝 방법</h3>
+    <p style="font-size:14px;color:rgba(253,232,196,0.85);line-height:1.8;">We used codex code and additional program from internet to scrap data from Internet. The problem arised because Amazon refused to spit out its data although we tried very hard, which made our data pool insufficient. We limited the data pool up to 100 because that was the most data we could get access to. Also, the AI refused to scrap Etsy's original review data, so we used prompt to make it summarize it as close as possible to the original review. The prompt goes like this.</p>
+    <div style="margin-top:1.25rem;">
+      <span class="prompt-box-label">▸ Scraping Prompt</span>
+      <div class="prompt-box">Go to [https://www.etsy.com/listing/1248457136/wine-coaster-9cm-bottle-slider-925] and collect 100 recent customer reviews from this product. Save them as a CSV file with these columns: reviewer_name, rating, date, title, body.
+
+For the review body:
+  - If you can copy the exact text, do so word for word.
+  - If you cannot copy it exactly, rewrite it in FIRST PERSON as if YOU are the customer who bought and used this product. Do NOT summarize or describe — write it as a lived experience.
+
+Rules for rewriting:
+  - Use "I", "my", "me" — never "they", "the reviewer", or "the customer"
+  - Match the original tone: angry reviews should sound angry, enthusiastic ones should sound excited, casual ones should sound casual
+  - Include SPECIFIC details: exact features mentioned, how long they've used it, what problem it solved or didn't solve, comparisons to other products they reference
+  - Vary sentence structure — some reviews are one sentence, some are paragraphs, some use ALL CAPS, some have typos
+  - Never use generic filler phrases like "overall quality is positive", "I am satisfied with this purchase", or "I would recommend this product"
+  - If the original review mentions a specific incident (e.g. "broke after 2 weeks"), that incident must appear in the rewrite
+  - Match the review's length roughly — a short original should stay short, a detailed original should stay detailed
+
+Output format: UTF-8 encoded CSV, one row per review, body column in double quotes with internal quotes escaped.</div>
+    </div>
+    <p style="font-size:14px;color:rgba(253,232,196,0.85);line-height:1.8;margin-top:1rem;">After that, we ordered AI to put sentimental value to each review, and saved its average to compare it to the star rating system.</p>
+  </div>
+</section>
+<section class="section" id="categories">
+  <div class="section-inner">
+    <p class="section-label">02 · 카테고리별 분석</p>
+    <h2 class="section-title">4개 카테고리, 24개 제품</h2>
+    <div class="divider"><div class="divider-line"></div><div class="divider-dot"></div><div class="divider-line"></div></div>
+    <div class="cat-tabs" id="catTabs">
+      <button class="cat-tab active" data-tab="home" id="cat-home">Home Decor &amp; Interior</button>
+      <button class="cat-tab" data-tab="beauty" id="cat-beauty">Beauty &amp; Wellness</button>
+      <button class="cat-tab" data-tab="office" id="cat-office">Office Supplies</button>
+      <button class="cat-tab" data-tab="kitchen" id="cat-kitchen">Kitchen &amp; Cooking Gadgets</button>
+    </div>
+
+    <div class="cat-pane active" data-pane="home">
+      <div class="platform-section">
+        <div class="platform-header"><div class="platform-icon icon-amazon">a</div><div class="platform-name">Amazon <span class="platform-tag">— 대량생산 제품</span></div></div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 1</div>
+          <div class="product-title">Bernhard Products Black Wall Clock Retro Silent Non Ticking 12 Inch Round Battery Operated Quality Quartz Easy to Read for Home Kitchen Office Classroom School Clocks Sweep Movement Vintage Décor</div>
+          <a href="https://www.amazon.com/Bernhard-Products-Operated-Classroom-Movement/dp/B09MSPZPND/" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B09MSPZPND</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">3.97</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.182</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="51"></div></div><span class="cat-bar-val">23</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">45</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="13"></div></div><span class="cat-bar-val">6</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="56"></div></div><span class="cat-bar-val">25</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Amazon's black watch has low sentimental value, despite it having not-so-bad star rating of 3.97. Which means that customers were not so satisfied with the product. Excluding the 물품의 질 criteria, the mostly mentioned theme was 내구도. Because the overall sentiment was negative, it means 내구도 might have affected the sentimental value in negative way. To promote this product, it might be better to lower its price and focus on its 가성비.</p>
+            <p>We can also see how generous the star rating is, and we have to use sentimental analysis to calculate proper sentiment.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 2</div>
+          <div class="product-title">Cocorrína Premium Reed Diffuser Set with Preserved Baby's Breath &amp; Cotton Stick Sandalwood Rose | 6.7oz Scent Fragrance Oil Diffuser for Bedroom Bathroom Home Décor</div>
+          <a href="https://www.amazon.com/Cocorr%C3%ADna-Reed-Diffuser-Preserved-Sandalwood/dp/B0995M1JW7/" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B0995M1JW7</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.61</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.726</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="28"></div></div><span class="cat-bar-val">17</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="10"></div></div><span class="cat-bar-val">6</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">60</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="12"></div></div><span class="cat-bar-val">7</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="17"></div></div><span class="cat-bar-val">10</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Its sentimental analysis is high, as similar as its star rating. Overall customer reviews are positive, and most of them are focused on quality rather than anything else. Important thing is the highest category except 물품의 질 was 재구매 의향, and it makes sense because it's a diffuser set. I recommend this product to advertise itself with 재구매 의향 and its 물품의 질. Advertise that how people wanted to buy it again and again.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 3</div>
+          <div class="product-title">EASYSOUL Modern Glass Coffee Table, 32.68" D x 22.44" W x 15.75" H, Abstract Round Tea Tables for Living Room Home Office Industrial Cocktail Tables (Walnut-Clear Glass, 32.68")</div>
+          <a href="https://www.amazon.com/Andazododc-Abstract-Industrial-Cocktail-Walnut-Clear/dp/B0DJTBCXBG/" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B0DJTBCXBG</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">3.19</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value neg">−0.031</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="6"></div></div><span class="cat-bar-val">2</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">36</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="92"></div></div><span class="cat-bar-val">33</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="19"></div></div><span class="cat-bar-val">7</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="22"></div></div><span class="cat-bar-val">8</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Coffee table case is peculiar, as the sentimental value hit minus, instead of plus. Means, overall sentiment is very negative. Despite this, people gave 3.186046512 of average star ratings. Amazon reviews are not believable for this reason, and it means for future selling, we should depend on sentimental values. Not only that, the utterance of 디자인 category is much worse than 물품의 질, which is unlike other things. Because the overall sentiment is negative, it might be because the people hated the design. Only 2 people were willing to buy it again, although it is common for furniture to never be purchased again. Like amazon product number 1, it might be better to lower its price and focus on 가성비 aspect.</p>
+          </div>
+        </div>
+
+        <div class="platform-summary">
+          <div class="platform-summary-title">Home Decor &amp; Interior on Amazon</div>
+          Overall, Amazon product star ratings are generous, meaning if we want to spot problematic products, we have to use sentimental value for it. The products I mentioned had negative sentimental values, but it seems the criticism usually comes from 물품의 질 and 디자인. Thus, in order to market these ones, it would be needed to lower the price and go for 가성비 rather than anything else, because that's the one that one can change more freely.
+        </div>
+      </div>
+
+      <div class="platform-section">
+        <div class="platform-header"><div class="platform-icon icon-etsy">e</div><div class="platform-name">Etsy <span class="platform-tag">— 핸드메이드 제품</span></div></div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 1</div>
+          <div class="product-title">Fabric Swatches for Custom Sofa Cover</div>
+          <a href="https://www.etsy.com/uk/listing/695986298/fabric-swatches-for-custom-sofa-cover" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/695986298</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.88</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.835</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="13"></div></div><span class="cat-bar-val">9</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="29"></div></div><span class="cat-bar-val">20</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">68</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="4"></div></div><span class="cat-bar-val">3</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="0"></div></div><span class="cat-bar-val">0</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Its sentimental value is high, as well as the star ratings too. But sentimental value is a little bit lower than star rating, meaning the review ratings are generous. A lot of review for sofa cover mentioned 물품의 질, it makes sense because 가성비, 내구도 might not be the focus for something that covers furniture. 디자인 comes to second, and 재구매 의향 comes to 9. As its design is also loved by people, we have to market its 물품의 질 as well as design. As a lot of products in Etsy is handmade or made in small shops, we can market it as some sort of premium sofa cover.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 2</div>
+          <div class="product-title">Reclaimed wood made to measure chunky kitchen shelves with brackets</div>
+          <a href="https://www.etsy.com/uk/listing/720796144/reclaimed-wood-made-to-measure-chunky" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/720796144</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.96</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.941</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="20"></div></div><span class="cat-bar-val">11</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="54"></div></div><span class="cat-bar-val">29</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">54</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="11"></div></div><span class="cat-bar-val">6</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="0"></div></div><span class="cat-bar-val">0</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>The product's overall sentiment is very positive, as both sentimental value and star rating is very high. More than half of the people mentioned 물품의 질, but second best comes to 디자인, again. The peculiar thing is although it is a furniture, 재구매 의향 was also mentioned 11 times. We can market it as 물품의 질+디자인+a little bit of 재구매 의향. Use the premium framework in Etsy product number one, but boast how people were satisfied and wanted to buy it again.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 3</div>
+          <div class="product-title">Omni Rustic Console Table with Black 3 Pin Hairpin Legs (Hallway Table / Radiator Table / Radiator Cover)</div>
+          <a href="https://www.etsy.com/uk/listing/667212907/omni-rustic-console-table-with-black" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/667212907</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.97</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.975</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="8"></div></div><span class="cat-bar-val">5</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="43"></div></div><span class="cat-bar-val">27</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">63</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="6"></div></div><span class="cat-bar-val">4</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Overall sentiment and star rating is very high. The mention of 물품의 질 was higher than others, getting design as a close second. There were some mention of 가성비 and 재구매 but they cannot make it to 10 even if we add those two. It would be better to market it as premium table of some sorts.</p>
+          </div>
+        </div>
+
+        <div class="platform-summary">
+          <div class="platform-summary-title">Home Decor &amp; Interior on Etsy</div>
+          Etsy's star rating is much more believable than Amazon's. We might be able to rely on its star rating system for what it is. And it seems it would be better if we market products as premium hand-made (or from a small shop) product. Overall, the sentimental values are positive, and the reviews are focused on 물품의 질 and 디자인, like Amazon. The difference is that its 재구매 의향 is also high, which is because Etsy usually deals with smaller shops, and the people show support by saying that they would love to buy them again. "Supporting small shop" + "Premium design product" frame would work.
+        </div>
+      </div>
+
+      <div class="overall-summary">
+        <h4>Home Decor &amp; Interior — 종합</h4>
+        <ul>
+          <li>Focus on 물품의 질 and 디자인 if the sentimental values are positive.</li>
+          <li>For Etsy, use "Supporting small shop" + "Premium design product" frame.</li>
+          <li>Try to improve 가성비 if overall sentiment is negative.</li>
+          <li>Platform like 쿠팡 relies on 가성비, which means it would be better to sell negative sentiment value.</li>
+          <li>Platform like SSG닷컴 relies on quality and design, which means it would be better to sell positive sentiment value by using the strategies I have mentioned.</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="cat-pane" data-pane="beauty">
+      <div class="platform-section">
+        <div class="platform-header"><div class="platform-icon icon-amazon">a</div><div class="platform-name">Amazon <span class="platform-tag">— 대량생산 화장품</span></div></div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 1</div>
+          <div class="product-title">Maybelline New York Volum' Express The Colossal Mascara</div>
+          <a href="https://www.amazon.com/dp/B08H4FSGDW" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B08H4FSGDW</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.71</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.809</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="74"></div></div><span class="cat-bar-val">35</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="17"></div></div><span class="cat-bar-val">8</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">47</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="13"></div></div><span class="cat-bar-val">6</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="9"></div></div><span class="cat-bar-val">4</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Maybelline Mascara has both a high star rating and a high overall sentiment. This means that customers did not only give the product a high rating, but also expressed generally positive opinions in the actual review text. The most frequently mentioned category was product quality, which suggests that customers mainly evaluated this mascara based on its actual performance, usability, and function as a daily makeup product. The second most frequently mentioned category was repurchase intention. Of course, mascara is a consumable product, so repurchasing is quite natural in this product category. However, the fact that repurchase intention was mentioned 35 times still suggests that many customers saw this product as something they could continue using in their everyday routine.</p>
+            <p>Design was mentioned only 8 times, so it is difficult to see it as a major evaluation factor for this product. Therefore, this product should be promoted mainly through product quality and repeat-use value. In other words, it can be advertised as a reliable daily mascara that customers keep coming back to. For improvement, the seller should provide clearer brush images, before-and-after application photos, and real color examples so that customers can understand the product more accurately before purchasing it.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 2</div>
+          <div class="product-title">NYX Professional Makeup Retractable Eye Liner</div>
+          <a href="https://www.amazon.com/dp/B005G9E9AW" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B005G9E9AW</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.52</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.611</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="46"></div></div><span class="cat-bar-val">18</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="33"></div></div><span class="cat-bar-val">13</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">39</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="33"></div></div><span class="cat-bar-val">13</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="44"></div></div><span class="cat-bar-val">17</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>NYX Eyeliner is different from the other Amazon cosmetics because its star rating is still quite high, but its sentiment is much lower. This means that customers did not completely dislike the product, but the actual review text included more mixed or negative feelings. This also shows why judging a product only by star rating can be risky. A product can still receive a decent star rating while specific problems appear in the written reviews.</p>
+            <p>The most frequently mentioned category was product quality, so customers still cared about the basic performance of the eyeliner. Cost-effectiveness was also mentioned 13 times, which suggests that some customers accepted the product because of its price. However, durability and design were also mentioned a noticeable number of times, so they cannot be ignored. The issue with this product seems to be that it is affordable and usable, but not completely stable. Customers may have experienced problems such as the pencil breaking, dryness, weak staying power, or the actual color being different from the product image. Therefore, it would be risky to promote this product as a premium or perfect long-lasting eyeliner. It would be more appropriate to promote it as an affordable daily eyeliner.</p>
+            <p>For improvement, the seller should make the color chart more accurate, add real swatch photos, explain how to prevent breakage, provide storage tips, and avoid exaggerated claims about staying power.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 3</div>
+          <div class="product-title">NYX Professional Makeup Butter Gloss, Tiramisu</div>
+          <a href="https://www.amazon.com/dp/B00BKHDF9A" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B00BKHDF9A</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.80</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.831</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="69"></div></div><span class="cat-bar-val">24</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="89"></div></div><span class="cat-bar-val">31</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">35</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="17"></div></div><span class="cat-bar-val">6</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="11"></div></div><span class="cat-bar-val">4</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>NYX Butter Gloss has both a high star rating and a high sentiment, so the overall customer response is very positive. The important point about this product is that both product quality and design were frequently mentioned. This means that customers did not only evaluate whether the product worked well, but also considered its color, shine, texture, and how it looked on the lips. In a lip gloss product, design does not only mean packaging. It can also include the color payoff, glossy finish, and the overall makeup look after application.</p>
+            <p>Repurchase intention was also mentioned 24 times, but since lip gloss is also a consumable product, repurchase itself should not be treated as the only special strength. It is more important to understand why customers wanted to buy it again. Based on the frequent mentions of product quality and design, the reason is likely its easy daily use, soft texture, natural color, and glossy finish. Durability was mentioned only 4 times, so it should not be exaggerated as a major weakness. Also, lip gloss naturally has limits in long-lasting wear. Therefore, this product should not be promoted as a long-lasting lip product. It would be better to promote it as an everyday gloss with natural color, soft shine, and easy reapplication. For improvement, the seller should provide real lip swatches, skin-tone comparisons, close-up gloss photos, and shade guide images.</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="platform-section">
+        <div class="platform-header"><div class="platform-icon icon-etsy">e</div><div class="platform-name">Etsy <span class="platform-tag">— 핸드메이드 / 기프트</span></div></div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 1</div>
+          <div class="product-title">Natural Handmade Soap Gift Box</div>
+          <a href="https://www.etsy.com/listing/924433960/natural-handmade-soap-gift-box" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/924433960</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.88</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.870</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="46"></div></div><span class="cat-bar-val">19</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">41</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="90"></div></div><span class="cat-bar-val">37</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="5"></div></div><span class="cat-bar-val">2</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Handmade Soap has both a very high star rating and a high sentiment, so customers were generally very satisfied with this product. The most important point is that both design and product quality were frequently mentioned. This means that customers did not see this product simply as a normal soap, but more like a small handmade gift product. Product quality still matters, but appearance, scent, packaging, and the handmade feeling also seem to be important parts of customer satisfaction.</p>
+            <p>Cost-effectiveness and durability were mentioned very few times, so these two categories are weak as the main evidence for this product. Therefore, it would not be strong to promote this product mainly as cheap or long-lasting. A stronger marketing direction would be to present it as a thoughtful and good-looking handmade soap gift. This product should focus on handmade quality, pretty packaging, scent, and gift value. For improvement, the seller should provide clearer information about scent strength, actual size, ingredients, packaging condition, and gift message options. This would help customers imagine the product more accurately before buying it and reduce the gap between the product image and the real item.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 2</div>
+          <div class="product-title">Citrus Eucalyptus Spa Gift Set Handmade</div>
+          <a href="https://www.etsy.com/listing/1389473326/citrus-eucalyptus-spa-gift-set-handmade" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/1389473326</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.76</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.835</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="31"></div></div><span class="cat-bar-val">15</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">49</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="53"></div></div><span class="cat-bar-val">26</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="6"></div></div><span class="cat-bar-val">3</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="14"></div></div><span class="cat-bar-val">7</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Spa Gift Set has both a high star rating and a high sentiment, so the product is overall positive. However, this product needs more careful analysis because it is not a single simple item. It is a gift set, so customers are likely judging the packaging, product combination, size, delivery timing, and the overall impression as a gift. The most frequently mentioned category was design, which shows that the strongest part of this product is its presentation. In other words, customers cared about how complete and gift-ready the set looked.</p>
+            <p>Product quality was also mentioned quite often, so the product itself was not only seen as pretty, but also acceptable in quality. However, cost-effectiveness and durability were not mentioned very often, so they should not be over-generalized. Still, because this is a gift product, even a small issue with size, delivery, or product composition can strongly affect satisfaction. Therefore, this product should be promoted as a ready-to-gift spa set that does not need extra wrapping. The promotion can focus on birthdays, thank-you gifts, self-care, and special occasions.</p>
+            <p>For improvement, the seller should clearly show the actual size of each item, box size, number of included products, packaging photos, expected delivery date, and recommended order deadline for gifts. This product needs not only pretty marketing, but also accurate information so that customers do not feel disappointed after receiving it.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 3</div>
+          <div class="product-title">Stroller Chain Pacifier Chain Pendant</div>
+          <a href="https://www.etsy.com/listing/1684492060/stroller-chain-pacifier-chain-pendant" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/1684492060</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.72</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.818</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="40"></div></div><span class="cat-bar-val">19</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">47</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="47"></div></div><span class="cat-bar-val">22</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="6"></div></div><span class="cat-bar-val">3</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="19"></div></div><span class="cat-bar-val">9</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Stroller Chain has a high star rating and a positive sentiment, so customers were generally satisfied with the product. The most frequently mentioned category was design, which means that customers cared about the product's appearance, handmade feeling, and gift-like image. Product quality was also mentioned 22 times, so the product was not only liked for being cute, but also accepted as having decent quality.</p>
+            <p>Cost-effectiveness was mentioned only 3 times, so it is weak as a main marketing point. The more important issue is durability, which was mentioned 9 times. This is not enough to say that the whole product has a serious durability problem, but because this is a baby-related item, even a small concern about durability or safety should be taken seriously. Customers buying baby products are likely to care about material, safety, trust, and delivery reliability. Therefore, this product should be promoted as a cute handmade baby gift or stroller accessory. For improvement, the seller should provide real photos of the product attached to a stroller, clear size information, material details, safety notes, production time, and expected delivery date. This product should not only look cute; it also needs to look trustworthy for parents.</p>
+          </div>
+        </div>
+
+        <div class="platform-summary">
+          <div class="platform-summary-title">Beauty &amp; Wellness on Amazon, Etsy</div>
+          Amazon cosmetics were mainly focused on product quality and repurchase intention. This makes sense because cosmetics are daily-use consumable products, so customers care about how the product actually performs and whether it is worth continuing to use. If the sentiment is positive, it is better to promote the product through daily usability, product quality, and repeat-use value. If the sentiment is lower, the product should not be exaggerated as premium. Instead, it needs clearer product information, such as real swatch photos and accurate product descriptions.
+          <br><br>
+          Etsy products were more focused on design and product quality. This shows that Etsy products are evaluated not only by function, but also by packaging, handmade feeling, and gift value. Therefore, Etsy products should be promoted as handmade gifts or premium small-shop products. However, for gift products, sellers should clearly show actual size, packaging condition, ingredients, and delivery date to reduce customer disappointment.
+        </div>
+      </div>
+
+      <div class="overall-summary">
+        <h4>Beauty &amp; Wellness — 종합</h4>
+        <p style="font-size:14px;color:rgba(253,232,196,0.85);line-height:1.8;">Overall, Beauty &amp; Wellness products show that star rating alone is not enough to understand customer satisfaction. Most products had high star ratings, but sentiment made the differences clearer. For example, Amazon NYX Eyeliner had a decent star rating of 4.52, but its sentiment was lower at 0.611. This suggests that customers may still give a fairly high rating while expressing complaints in the written review. Therefore, sentiment analysis is useful for finding problems that star ratings may not show clearly, such as durability, color differences, or expectation gaps.</p>
+        <p style="font-size:14px;color:rgba(253,232,196,0.85);line-height:1.8;margin-top:0.75rem;">In conclusion, Amazon products should focus more on product quality and daily usability, while Etsy products should focus more on design and gift value. However, if sentiment is low or problem categories appear, sellers should avoid over-advertising the strengths and instead provide more accurate product information to reduce expectation gaps.</p>
+      </div>
+    </div>
+
+    <div class="cat-pane" data-pane="office">
+      <div class="platform-section">
+        <div class="platform-header"><div class="platform-icon icon-amazon">a</div><div class="platform-name">Amazon <span class="platform-tag">— 사무용품 / 일상 소모품</span></div></div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 1</div>
+          <div class="product-title">Scott Paper Towels, Choose-A-Sheet, Mega Roll, 15 Rolls</div>
+          <a href="https://www.amazon.com/dp/B01LTHKUJS" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B01LTHKUJS</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.76</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.79</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="9"></div></div><span class="cat-bar-val">5</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">54</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="69"></div></div><span class="cat-bar-val">37</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="6"></div></div><span class="cat-bar-val">3</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Among the office supplies surveyed, this product recorded the lowest average rating and AI score. Product quality appeared most frequently, followed by value for money.</p>
+            <p>Overall, the product seems to have received relatively poor reviews because of its low absorbency and small size. Therefore, it would be better to promote its strong value for 가성비 rather than focusing on product quality.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 2</div>
+          <div class="product-title">Amazon Basics Everyday Paper Plates, 10 Inch, Disposable, 150 Count</div>
+          <a href="https://www.amazon.com/dp/B0C2CZJ1TK" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B0C2CZJ1TK</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.94</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.94</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="12"></div></div><span class="cat-bar-val">5</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="5"></div></div><span class="cat-bar-val">2</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="91"></div></div><span class="cat-bar-val">39</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">43</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="44"></div></div><span class="cat-bar-val">19</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>This was the only item among the office supplies surveyed where categories other than product quality appeared most frequently. The most frequently mentioned categories were value for money, product quality, and durability, in that order.</p>
+            <p>Since both the rating and average score are very high, it would be appropriate to emphasize the product's value for money, quality, and durability for long-term use.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 3</div>
+          <div class="product-title">Amazon Basics Multipurpose Copy Printer Paper, 8.5 x 11 Inches, 20 lb, 92 Bright, White, 1 Ream (500 Sheets)</div>
+          <a href="https://www.amazon.com/dp/B01FV0F8H8" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B01FV0F8H8</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.92</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.85</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="5"></div></div><span class="cat-bar-val">3</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">65</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="48"></div></div><span class="cat-bar-val">31</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="0"></div></div><span class="cat-bar-val">0</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>The average rating was fairly typical among the office supplies surveyed, but the AI score average was the second lowest after Amazon Scott Paper Towels. This seems to suggest that although the product provides great satisfaction for its price due to its high value for money, the quality of the product itself is somewhat lacking compared to more premium printer paper. These minor complaints appear to have been reflected in the lower AI score average.</p>
+            <p>Therefore, rather than emphasizing other features of the product, it would be better to highlight its high rating and value for money.</p>
+          </div>
+        </div>
+
+        <div class="platform-summary">
+          <div class="platform-summary-title">Office supply on Amazon</div>
+          Overall, Amazon products are much more 가성비 focused, although 물품의 질 was frequently mentioned as well. It would be advised to boast its 가성비 and how cheap they are, while maintaining high quality. Average ratings are unreliable, so we recommend using sentimental value for products.
+        </div>
+      </div>
+
+      <div class="platform-section">
+        <div class="platform-header"><div class="platform-icon icon-etsy">e</div><div class="platform-name">Etsy <span class="platform-tag">— 사무용품 / 커스텀 / 핸드메이드</span></div></div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 1</div>
+          <div class="product-title">Leather Desk Mat, Custom Desk Pad, Extra Large Desk Mat, Personalized Mouse Pad</div>
+          <a href="https://www.etsy.com/listing/1077444296/leather-desk-mat-custom-desk-pad-extra" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/1077444296</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.95</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.96</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="3"></div></div><span class="cat-bar-val">2</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="26"></div></div><span class="cat-bar-val">20</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">76</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Both the rating and average AI score were very high, and product quality appeared 76 times, the highest frequency among all surveyed items. Therefore, it would be best to mainly promote the product's excellent quality. Design remains lower than others.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 2</div>
+          <div class="product-title">Name Tags for Work — Business Name Badges With Logo — Magnetic Name Tags</div>
+          <a href="https://www.etsy.com/listing/1478809593/name-tags-for-work-business-name-badges" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/1478809593</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.91</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.92</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="46"></div></div><span class="cat-bar-val">26</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="21"></div></div><span class="cat-bar-val">12</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">56</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="9"></div></div><span class="cat-bar-val">5</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Both the rating and average score were high, and repurchase intention appeared 26 times, the highest among all surveyed items. Therefore, it would be appropriate to emphasize that this is a product customers continue to return to. "Customer's favorite" label could benefit the product.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 3</div>
+          <div class="product-title">Doodlebob Pencil Holder, Spongebob, 3D Printed Pencil Holder, Me Hoy Minoy</div>
+          <a href="https://www.etsy.com/listing/1120065381/doodlebob-pencil-holder-spongebob-3d" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/1120065381</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.98</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.95</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="11"></div></div><span class="cat-bar-val">6</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="70"></div></div><span class="cat-bar-val">38</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">54</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="4"></div></div><span class="cat-bar-val">2</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="0"></div></div><span class="cat-bar-val">0</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>This product had the highest average rating, and design was the most frequently mentioned category after product quality. Therefore, it would be good to mainly emphasize its design other than anything else. Because Etsy supports small shops and handmade products, it might be advisable to label it as a premium product rather than anything else.</p>
+          </div>
+        </div>
+
+        <div class="platform-summary">
+          <div class="platform-summary-title">Office supply on Etsy</div>
+          Overall, Etsy products had design as its one of the most frequent mentions, as well as repurchase intentions. Because they are office supplies, it might be benefitial for us to lure people more by using repurchase intention gimmick as the main one, as office supplies are usually refilled frequently, especially in Korea. The sentimental values were reliable than those of Amazon's.
+        </div>
+      </div>
+
+      <div class="overall-summary">
+        <h4>Office supply — 종합</h4>
+        <p style="font-size:14px;color:rgba(253,232,196,0.85);line-height:1.8;margin-bottom:0.75rem;">Overall, product quality appeared most frequently across the items. For Amazon products, value for money usually followed as the next most common category. For Etsy products, design and repurchase intention appeared frequently. Because of these, we can advertise it in two ways.</p>
+        <ul>
+          <li>If Amazon office product has high sentimental value, boast its 가성비</li>
+          <li>If Etsy office product has high sentimental value, boast its design and how customers wanted to buy it once again.</li>
+        </ul>
+        <p style="font-size:14px;color:rgba(253,232,196,0.85);line-height:1.8;margin-top:0.75rem;">Overall, office supply focus on the 물품의 질 and 가성비. It would be wise to use platform like 쿠팡 when we sell those items, saying how its price is cheap yet quality is top-tier. The ratings for both Amazon and Etsy products were generally more favorable than AI sentiment compared to products in other categories.</p>
+      </div>
+    </div>
+
+    <div class="cat-pane" data-pane="kitchen">
+      <div class="platform-section">
+        <div class="platform-header"><div class="platform-icon icon-amazon">a</div><div class="platform-name">Amazon <span class="platform-tag">— 주방용품</span></div></div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 1</div>
+          <div class="product-title">Instant Pot Duo 7-in-1</div>
+          <a href="https://www.amazon.com/ko/dp/B00FLYWNYQ/" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B00FLYWNYQ</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.93</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.956</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="3"></div></div><span class="cat-bar-val">2</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="1"></div></div><span class="cat-bar-val">1</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">74</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="23"></div></div><span class="cat-bar-val">17</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="5"></div></div><span class="cat-bar-val">4</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Overall sentiment is very positive, as well as rating too. Though, sentiment average is a bit smaller than rating average. 70% of the reviews were focused on 물품의 질, but 가성비 was also fairly high. Which means we can frame the product as something that has high quality while also being cheap. 디자인, 내구도, 재구매 의향 had small to none mention of them.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 2</div>
+          <div class="product-title">OXO Good Grips Salad Spinner</div>
+          <a href="https://www.amazon.com/ko/dp/B00004OCKR/" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B00004OCKR</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.78</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.804</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="13"></div></div><span class="cat-bar-val">8</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="11"></div></div><span class="cat-bar-val">7</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">64</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="14"></div></div><span class="cat-bar-val">9</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="16"></div></div><span class="cat-bar-val">10</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Overall sentimental average is noticeably lower than rating average, although they were both positive. Which means the product is nice, just not the best. The mention of 물품의 질 had 64% of all review mentions. The one that is close second is 내구도, as it has 10% of the reviews. I think it might be better to boast its 물품의 질, while also implying that its 내구도 is also very nice too.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">AMAZON · 제품 3</div>
+          <div class="product-title">Silicone Cooking Utensil Set</div>
+          <a href="https://www.amazon.com/ko/dp/B08573DQ39/" target="_blank" rel="noopener" class="product-link">→ amazon.com/dp/B08573DQ39</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.77</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.868</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="10"></div></div><span class="cat-bar-val">6</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="30"></div></div><span class="cat-bar-val">19</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">63</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="10"></div></div><span class="cat-bar-val">6</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="8"></div></div><span class="cat-bar-val">5</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Overall sentimental average is similar to star rating, and both are similarly positive. The product is plenty loved by the crowd. The mention of 물품의 질 had 63% of all review. The one that is close second is 디자인, as it has 19% of the reviews. By combining its 디자인 and quality, we might be able to market it as premium kitchen product that can be used as an object.</p>
+          </div>
+        </div>
+
+        <div class="platform-summary">
+          <div class="platform-summary-title">Kitchen &amp; Cooking Gadgets on Amazon</div>
+          The three Amazon kitchen products all showed positive sentimental values (0.804–0.956) alongside high star ratings (4.77–4.93), and unlike the Home Decor category, the gap between rating and sentiment stayed small. This means Amazon's ratings were fairly trustworthy here, with no hidden dissatisfaction underneath. 물품의 질 was overwhelmingly dominant across all three products, accounting for 63–74% of all review mentions, which tells us that quality is the single most important driver in this category. The second-place theme varied by product: the Instant Pot leaned on 가성비 (17%), the salad spinner on 내구도 (10%), and the silicone utensil set on 디자인 (19%). Since quality is clearly what customers care about most, the core marketing message should center on 물품의 질, supported by whichever secondary trait fits each product — value for the Instant Pot, durability for the spinner, and design for the utensil set.
+        </div>
+      </div>
+
+      <div class="platform-section">
+        <div class="platform-header"><div class="platform-icon icon-etsy">e</div><div class="platform-name">Etsy <span class="platform-tag">— 핸드메이드 주방용품</span></div></div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 1</div>
+          <div class="product-title">Handmade Ceramic Grater Dish</div>
+          <a href="https://www.etsy.com/listing/619079580" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/619079580</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.95</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.959</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="19"></div></div><span class="cat-bar-val">12</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="39"></div></div><span class="cat-bar-val">24</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">62</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="3"></div></div><span class="cat-bar-val">2</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="0"></div></div><span class="cat-bar-val">0</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Overall sentiment and rating are both very high and closely aligned, suggesting customers genuinely love this product. 물품의 질 accounts for 62% of all review mentions, while 디자인 is a strong second at 24%. This makes it well-suited to be marketed as a beautifully crafted, high-quality kitchen item. 내구도 received zero mentions, and 가성비 was nearly absent, so price or longevity should not be the focus of the marketing angle.</p>
+          </div>
+        </div>
+
+        <div class="product-card">
+          <div class="product-num">ETSY · 제품 2</div>
+          <div class="product-title">Handcrafted Olive Wood Kitchen Utensil Set, 6-piece With Holder</div>
+          <a href="https://www.etsy.com/listing/1703878132" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/1703878132</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.59</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.719</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="16"></div></div><span class="cat-bar-val">8</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="70"></div></div><span class="cat-bar-val">35</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">50</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="8"></div></div><span class="cat-bar-val">4</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="6"></div></div><span class="cat-bar-val">3</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Sentiment average is noticeably lower than star rating, indicating the product is liked but leaves some room for improvement in actual customer experience. 물품의 질 leads at 50%, but 디자인 is unusually high at 35%, which is the largest 디자인 share across all products analyzed. This suggests the product's visual appeal is a significant part of its identity. Marketing it primarily as a design-forward, artisan kitchen set — with quality as a supporting message — could be the most effective approach.</p>
+          </div>
+        </div>
+
+        <div class="product-card" id="washed-linen-product" style="border-color: rgba(245,166,35,0.45); background: rgba(245,166,35,0.08);">
+          <div class="product-num" style="color: var(--sun-gold);">ETSY · 제품 3 · <span style="background:rgba(245,166,35,0.2);padding:2px 8px;border-radius:100px;border:1px solid rgba(245,166,35,0.4);font-size:10px;">★ 100개 리뷰 데이터 임베디드</span></div>
+          <div class="product-title">Washed Linen Tablecloth</div>
+          <a href="https://www.etsy.com/listing/554728597/washed-linen-tablecloth" target="_blank" rel="noopener" class="product-link">→ etsy.com/listing/554728597</a>
+          <div class="product-stats">
+            <div class="stat-box"><div class="stat-icon">★ Rating Average</div><div class="stat-value">4.79</div></div>
+            <div class="stat-box"><div class="stat-icon">● Sentiment Average</div><div class="stat-value">0.86</div></div>
+          </div>
+          <div class="cat-bars">
+            <div class="cat-bars-title">카테고리 언급 횟수</div>
+            <div class="cat-bar-row"><span class="cat-bar-label">재구매 의향</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="14"></div></div><span class="cat-bar-val">9</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">디자인</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="37"></div></div><span class="cat-bar-val">24</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">물품의 질</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="100"></div></div><span class="cat-bar-val">65</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">가성비</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+            <div class="cat-bar-row"><span class="cat-bar-label">내구도</span><div class="cat-bar-track"><div class="cat-bar-fill" data-pct="2"></div></div><span class="cat-bar-val">1</span></div>
+          </div>
+          <div class="product-analysis">
+            <p>Sentiment and rating are reasonably well-aligned and both positive, reflecting a generally satisfied customer base. 물품의 질 dominates at 65%, with 디자인 as a clear second at 24%. 재구매 의향 appears at 9%, which is a healthy signal of repeat interest. 가성비 and 내구도 are barely mentioned, so the product is likely perceived as a quality purchase rather than a value one. Positioning it around its fabric quality and aesthetic appeal would resonate best with its audience.</p>
+          </div>
+          <p style="font-size:13px;color:rgba(245,192,107,0.85);margin-top:1rem;text-align:center;font-style:italic;">↓ 이 제품의 100개 원본 리뷰 데이터를 아래 섹션에서 직접 탐색해볼 수 있습니다</p>
+        </div>
+
+        <div class="platform-summary">
+          <div class="platform-summary-title">Kitchen &amp; Cooking Gadgets on Etsy</div>
+          The three Etsy products were all handmade kitchen goods, and their sentimental values were positive (0.719–0.959) with high star ratings (4.59–4.95). The ceramic grater dish stood out with near-perfect alignment between rating and sentiment, showing customers genuinely loved it, while the olive wood utensil set had the lowest sentiment (0.719), indicating room for improvement in the actual user experience. 물품의 질 led across all three (50–65%), but 디자인 was consistently the strong second (24–35%) — notably, the olive wood set recorded the highest 디자인 share of any product analyzed (35%). 가성비 and 내구도 were barely mentioned anywhere on Etsy. This points to a clear premium, design-led positioning: these should be marketed as beautifully crafted, high-quality handmade kitchenware, leaning on 물품의 질 and 디자인 rather than price.
+        </div>
+      </div>
+
+      <div class="overall-summary">
+        <h4>Kitchen &amp; Cooking Gadgets — 종합</h4>
+        <ul>
+          <li>물품의 질 is the dominant theme across both platforms in this category, so it should always be the central marketing message.</li>
+          <li>On Amazon, ratings and sentiment are closely aligned, so the ratings can be trusted; pair 물품의 질 with each product's secondary strength (가성비, 내구도, or 디자인).</li>
+          <li>On Etsy, position products as premium handmade kitchenware, leading with 물품의 질 and 디자인 and avoiding a price-based angle, since 가성비 is almost never mentioned.</li>
+          <li>A platform like 쿠팡 relies on 가성비, so it is the better fit for value-oriented mass-market items like the Instant Pot.</li>
+          <li>A platform like SSG닷컴 relies on quality and design, so it is the better fit for the premium, design-led handmade goods from Etsy, using the strategies above.</li>
+        </ul>
+      </div>
+    </div>
+
+  </div>
+</section>
+
+<section class="section" id="data-explorer">
+  <div class="section-inner">
+    <p class="section-label">03 · 원본 리뷰 데이터</p>
+    <h2 class="section-title">Washed Linen Tablecloth — 100 reviews</h2>
+    <div class="divider"><div class="divider-line"></div><div class="divider-dot"></div><div class="divider-line"></div></div>
+    <p class="section-lead">위 Kitchen 카테고리의 Etsy 제품 3 — Washed Linen Tablecloth의 실제 수집 리뷰 100개 전체와 AI sentiment / category 분류 결과입니다. 카테고리·평점·sentiment 필터로 직접 탐색할 수 있습니다.</p>
+    <div class="chart-row">
+      <div class="chart-box">
+        <h4>카테고리 분포 (n=100)</h4>
+        <div style="position:relative;height:260px;">
+          <canvas id="catChart"></canvas>
+        </div>
+      </div>
+      <div class="chart-box">
+        <h4>별점 분포 (n=100)</h4>
+        <div style="position:relative;height:260px;">
+          <canvas id="ratingChart"></canvas>
+        </div>
+      </div>
+    </div>
+    <div class="review-explorer">
+      <div class="review-explorer-header">
+        <div class="review-explorer-title">
+          <span>리뷰 탐색기</span>
+          <span class="review-count" id="reviewCount">100개</span>
+        </div>
+      </div>
+      <div class="review-filters" id="catFilters">
+        <button class="filter-btn active" data-filter="cat" data-value="all">전체</button>
+        <button class="filter-btn" data-filter="cat" data-value="물품의 질">물품의 질 · 65</button>
+        <button class="filter-btn" data-filter="cat" data-value="디자인">디자인 · 24</button>
+        <button class="filter-btn" data-filter="cat" data-value="재구매 의향">재구매 의향 · 9</button>
+        <button class="filter-btn" data-filter="cat" data-value="가성비">가성비 · 1</button>
+        <button class="filter-btn" data-filter="cat" data-value="내구도">내구도 · 1</button>
+      </div>
+      <div class="review-filters" id="ratingFilters">
+        <button class="filter-btn active" data-filter="rating" data-value="all">모든 별점</button>
+        <button class="filter-btn" data-filter="rating" data-value="5">★ 5점</button>
+        <button class="filter-btn" data-filter="rating" data-value="4">★ 4점</button>
+        <button class="filter-btn" data-filter="rating" data-value="1">★ 1점</button>
+        <button class="filter-btn" data-filter="rating" data-value="neg">● 부정 sentiment</button>
+      </div>
+      <div class="review-list" id="reviewList"></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="conclusion">
+  <div class="section-inner">
+    <p class="section-label">04 · 결론</p>
+    <h2 class="section-title">플랫폼별 마케팅 &amp; 한국 시장 로컬라이제이션</h2>
+    <div class="divider"><div class="divider-line"></div><div class="divider-dot"></div><div class="divider-line"></div></div>
+    <p class="section-lead">Understanding the dominant themes within customer reviews allows us to create more targeted and effective marketing messages. Instead of promoting every feature equally, marketers should focus on the attributes that customers naturally discuss most often.</p>
+    <div class="conclusion-grid">
+      <div class="conc-card">
+        <div class="conc-num">01 · MARKETING STRATEGY</div>
+        <h4>고객이 가장 많이 말하는 것에 집중</h4>
+        <p>When customers repeatedly mention factors such as design, quality, durability, or value for money, these themes become the product's strongest selling points. Marketing campaigns that align with existing customer perceptions are generally more convincing because they reinforce what consumers already believe about the product.</p>
+      </div>
+      <div class="conc-card">
+        <div class="conc-num">02 · AMAZON</div>
+        <h4>실용성 · 가성비 · 신뢰성</h4>
+        <p>Amazon customers tend to prioritize practicality, affordability, fast delivery, and overall value. As a result, products sold on Amazon should emphasize reliability, functionality, and cost-effectiveness. Marketing messages such as "best value," "everyday essential," or "high quality at an affordable price" may resonate strongly with this audience.</p>
+      </div>
+      <div class="conc-card">
+        <div class="conc-num">03 · ETSY</div>
+        <h4>장인정신 · 유니크함 · 감성</h4>
+        <p>Etsy customers are often searching for uniqueness, craftsmanship, personalization, and artistic value. Reviews on Etsy frequently highlight aesthetic appeal, handmade quality, and emotional satisfaction. Therefore, products sourced from Etsy should be positioned as premium, exclusive, or artisan-made goods. Marketing materials should focus on storytelling, craftsmanship, attention to detail, and the uniqueness of each product rather than solely on price competitiveness.</p>
+      </div>
+      <div class="conc-card">
+        <div class="conc-num">04 · KOREA LOCALIZATION</div>
+        <h4>쿠팡 vs SSG닷컴 프레임</h4>
+        <p>Since Korea does not have a direct equivalent to Etsy with the same global brand recognition, platforms such as 쿠팡 and SSG닷컴 can serve as useful reference points. 쿠팡 is often associated with convenience, accessibility, and competitive pricing, making it comparable to Amazon's mass-market positioning. On the other hand, SSG닷컴 is perceived as a more premium shopping destination, aligning more closely with the customer expectations found on Etsy.</p>
+      </div>
+    </div>
+    <div class="callout callout-amber" style="margin-top:2.5rem;">
+      <div class="callout-title">CULTURAL CONSIDERATIONS</div>
+      Review analysis can also reveal cultural differences in purchasing behavior. Korean consumers may place greater emphasis on product authenticity, brand reputation, and visual presentation compared to consumers in other markets. Consequently, <strong>localization should go beyond simple translation</strong>. Product descriptions, advertising materials, and visual assets should be adapted to reflect local consumer preferences and purchasing habits. <strong>A feature that receives little attention in one market may become a major selling point in another.</strong>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <p>Overseas Consumer Data Analysis · Amazon × Etsy Sentiment Report</p>
+  <p style="margin-top:6px;opacity:0.6;">Home Decor 김민주 · Beauty 황다연 · Office 박준서 · Kitchen 우재성</p>
+</footer>
+
+</div>
+
+<script id="reviewData" type="application/json">[{"reviewer": "DEBRA", "rating": 5, "date": "Mar 23, 2026", "title": "", "body": "My canyon rose 140*200см/55x78 tablecloth is lovely; the color lands perfectly with my decor.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Kristina", "rating": 5, "date": "Feb 27, 2026", "title": "", "body": "I needed something for an extra-large table, and the white oval 140*400см cloth works great on it.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Nicole", "rating": 5, "date": "Jan 18, 2026", "title": "", "body": "I received exactly the black round 140см tablecloth I picked out. Nice piece.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Bethany", "rating": 5, "date": "Dec 30, 2025", "title": "", "body": "My light gray 120*200см tablecloth showed up quickly and was exactly what we had been hunting for.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Bethany", "rating": 5, "date": "Dec 30, 2025", "title": "", "body": "The black 120*200см cloth feels well made, and shipping was fast.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Jan", "rating": 5, "date": "Dec 21, 2025", "title": "", "body": "The support I got around my forest green 140*250см order was genuinely helpful.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Dion", "rating": 5, "date": "Dec 5, 2025", "title": "", "body": "I absolutely love my sand-colored 140*500см tablecloth; the quality feels great, the color looks right in person, and the fit makes me happy :)", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Charlotte", "rating": 1, "date": "Oct 24, 2025", "title": "", "body": "My dark sage green round 80cm tablecloth was late and did not match the description. I am frustrated enough that I have to send it back.", "sentiment": -1.0, "category": "물품의 질"}, {"reviewer": "Adrienne", "rating": 5, "date": "Oct 4, 2025", "title": "", "body": "They turned out perfect for me. I love them.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Christine", "rating": 5, "date": "Sep 26, 2025", "title": "", "body": "This was my second tablecloth from this shop, and I still love them. The color is gorgeous and the material feels high quality.", "sentiment": 1.0, "category": "재구매 의향"}, {"reviewer": "Etsy buyer", "rating": 4, "date": "Sep 3, 2025", "title": "", "body": "The piece is good quality and the color is bright. I only wish I had chosen a larger diameter for more drop, which was my mistake, so next time I will size up.", "sentiment": 0.8, "category": "물품의 질"}, {"reviewer": "Jacqueline", "rating": 5, "date": "Aug 26, 2025", "title": "", "body": "I love this tablecloth; the color is just right for my fall dining table.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Bettina", "rating": 5, "date": "Aug 22, 2025", "title": "", "body": "This one was great again, just like my first tablecloth. Many thanks, Bettina.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Bettina", "rating": 5, "date": "Aug 8, 2025", "title": "", "body": "It is a beautiful tablecloth and it fits in so nicely with my tableware. Best, Bettina.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Diane", "rating": 4, "date": "Jul 24, 2025", "title": "", "body": "I had to return the first tablecloth because the color was wrong, but the second shipment made me happy.", "sentiment": 0.5, "category": "디자인"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Jul 22, 2025", "title": "", "body": "This was exactly the tablecloth I wanted, in the right color and size.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Sunny", "rating": 5, "date": "Jul 14, 2025", "title": "", "body": "The linen tablecloth looks even better on my table than it did in the photos. The color is gorgeous, the material feels high quality, and the whole purchase-to-delivery process was smooth.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Bonnie", "rating": 5, "date": "Jul 11, 2025", "title": "", "body": "This was the tablecloth I had been looking for, and it looks lovely on my kitchen table.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Jun 13, 2025", "title": "", "body": "It looked beautiful on my porch table for a big family gathering.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Linda", "rating": 4, "date": "May 13, 2025", "title": "", "body": "Pay close attention to sizing because returns are on you.", "sentiment": -0.2, "category": "디자인"}, {"reviewer": "Rachel", "rating": 5, "date": "Apr 14, 2025", "title": "", "body": "This tablecloth is beautiful, and I really like the feel and quality of the fabric.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Chelsea", "rating": 5, "date": "Mar 14, 2025", "title": "", "body": "This is the tablecloth I had been trying to find.", "sentiment": 0.8, "category": "물품의 질"}, {"reviewer": "kelly", "rating": 5, "date": "Feb 9, 2025", "title": "", "body": "The tablecloth is stunning and matches the description. I am really happy with it.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Mark", "rating": 5, "date": "Jan 7, 2025", "title": "", "body": "I am very happy with this tablecloth.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Magdalena", "rating": 5, "date": "Dec 26, 2024", "title": "", "body": "It is very nicely made. The seller handled my special requests thoughtfully, added helpful suggestions, and I liked the final result.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "T.", "rating": 5, "date": "Dec 13, 2024", "title": "", "body": "When I ordered the replacement, I chose a longer length and that was the right call; a generous tablecloth looks better. The neutral color should work through different seasons. Returning the first one was expensive, but I am pleased with the replacement.", "sentiment": 0.5, "category": "디자인"}, {"reviewer": "T.", "rating": 4, "date": "Dec 13, 2024", "title": "", "body": "I picked the wrong color, though I can see how it happened because olive green and light olive are so close in name. One of those names really should be changed.", "sentiment": -0.3, "category": "디자인"}, {"reviewer": "Mary", "rating": 5, "date": "Dec 4, 2024", "title": "", "body": "I loved the color and fabric on this tablecloth.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Susan", "rating": 4, "date": "Dec 4, 2024", "title": "", "body": "This was just what I was looking for.", "sentiment": 0.8, "category": "물품의 질"}, {"reviewer": "Markita", "rating": 5, "date": "Nov 30, 2024", "title": "", "body": "Shipping took a while, but it was worth it. The linen feels lux and soft, the color is right, and even though I wish the rectangular widths came wider, my table is covered and I plan to order again.", "sentiment": 0.8, "category": "재구매 의향"}, {"reviewer": "Rita", "rating": 5, "date": "Nov 26, 2024", "title": "", "body": "I bought it as a gift, and it worked out well.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "June", "rating": 5, "date": "Nov 15, 2024", "title": "", "body": "The quality and color were lovely, and the package had a nice note and sticker inside.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Nov 3, 2024", "title": "", "body": "We ordered dark brown, and the color looked like the photos. The linen feels sturdy but still soft.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Stella", "rating": 5, "date": "Nov 1, 2024", "title": "", "body": "This is the prettiest tablecloth I have owned. The color is rich, and the fabric and workmanship feel perfect.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Oct 24, 2024", "title": "", "body": "It is beautifully made, the color is right, and the quality feels top notch.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Jan", "rating": 5, "date": "Oct 19, 2024", "title": "", "body": "The linen cloth is very nice, and the color is close to what I saw in the picture.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Anna", "rating": 5, "date": "Sep 2, 2024", "title": "", "body": "This tablecloth is beautifully made and in the exact size I could not find elsewhere. It arrived quickly from Ukraine, a small shape issue was fixed right away, and with the four napkins I also bought, the whole setup looks elegant.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Claudia", "rating": 5, "date": "Jun 14, 2024", "title": "", "body": "I gave the tablecloths as gifts, and they were received warmly.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Nicola", "rating": 5, "date": "May 29, 2024", "title": "", "body": "The tablecloth is lovely and matches the description.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Stephanie", "rating": 5, "date": "May 2, 2024", "title": "", "body": "It arrived in time for my event, which I really appreciated.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Jörg", "rating": 5, "date": "Apr 14, 2024", "title": "", "body": "I would gladly buy again; shipping went smoothly and the tablecloth was as described.", "sentiment": 1.0, "category": "재구매 의향"}, {"reviewer": "Sarah", "rating": 5, "date": "Apr 6, 2024", "title": "", "body": "The black linen tablecloth is stunning. The handwritten card made the order feel special, and I am already thinking about buying more.", "sentiment": 1.0, "category": "재구매 의향"}, {"reviewer": "Emily", "rating": 5, "date": "Mar 25, 2024", "title": "", "body": "For the price, I am happy with my tablecloth. The fabric has a light, silky feel.", "sentiment": 1.0, "category": "가성비"}, {"reviewer": "Sandra", "rating": 5, "date": "Mar 12, 2024", "title": "", "body": "The tablecloth is high quality, and the color matches what I expected.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "yekaterina", "rating": 5, "date": "Mar 8, 2024", "title": "", "body": "The colors are really pretty and exactly what I expected.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Mar 4, 2024", "title": "", "body": "I now have five of these tablecloths because I love them. They are sturdy, and the beautiful colors brighten my home up.", "sentiment": 1.0, "category": "재구매 의향"}, {"reviewer": "Shiva", "rating": 1, "date": "Feb 26, 2024", "title": "", "body": "I never received the item because of shipping problems.", "sentiment": -1.0, "category": "물품의 질"}, {"reviewer": "Carol", "rating": 5, "date": "Feb 17, 2024", "title": "", "body": "The fabric worked as a quality product for my pillow covers.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "huard", "rating": 5, "date": "Jan 6, 2024", "title": "", "body": "My round 140см chartreuse tablecloth makes me happy because the color lifts the decor in my canopy.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Jacklyn", "rating": 5, "date": "Dec 18, 2023", "title": "", "body": "The 140*300см forest green cloth is good quality and exactly the color I needed.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Jacklyn", "rating": 5, "date": "Dec 18, 2023", "title": "", "body": "My 140*140см forest green tablecloth is beautiful, with accurate color and measurements.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Dec 14, 2023", "title": "", "body": "The dark brown 140*365cm tablecloth was perfect for Thanksgiving.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Lizzie", "rating": 5, "date": "Dec 5, 2023", "title": "", "body": "The 120*200см forest green tablecloth shipped fast and the material feels good.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "BJ", "rating": 5, "date": "Nov 24, 2023", "title": "", "body": "The mustard 100*260см linen was just what I needed for my project.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Marissa", "rating": 5, "date": "Nov 21, 2023", "title": "", "body": "My burnt orange 120*200см items arrived quickly and in great condition. This was my second purchase because the quality has held up through multiple uses.", "sentiment": 1.0, "category": "내구도"}, {"reviewer": "Richard", "rating": 5, "date": "Oct 26, 2023", "title": "", "body": "The mustard 140*180см tablecloth has excellent quality and a beautiful color.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Richard", "rating": 5, "date": "Oct 26, 2023", "title": "", "body": "The moss green 140*180см tablecloth has excellent quality and a beautiful color.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Richard", "rating": 5, "date": "Oct 26, 2023", "title": "", "body": "The burnt orange 140*180см tablecloth has excellent quality and a beautiful color.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Stephanie", "rating": 5, "date": "Oct 22, 2023", "title": "", "body": "My olive green 140*260см order had great quality, matched the color, and came with good service.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Laurette", "rating": 5, "date": "Oct 21, 2023", "title": "", "body": "The round 100см forest green cloth is very nice quality, and I like it a lot.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Laurette", "rating": 4, "date": "Oct 21, 2023", "title": "", "body": "The burnt orange round 100см cloth is very nice quality. My mistake was ordering circular instead of square, but I will order again because the tablecloths are nice.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Patty", "rating": 5, "date": "Oct 7, 2023", "title": "", "body": "The golden 140*140см tablecloth is well made and very pretty.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Aug 2, 2023", "title": "", "body": "I ordered the dark gray 120*200см tablecloth and left it five stars.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Aug 2, 2023", "title": "", "body": "I ordered the white 120*200см tablecloth and left it five stars.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "clert", "rating": 5, "date": "Jun 5, 2023", "title": "", "body": "Five stars from me for this linen tablecloth.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Helene", "rating": 4, "date": "Mar 25, 2023", "title": "", "body": "The quality is amazing, and it shipped quickly all the way from Ukraine.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Isy", "rating": 5, "date": "Feb 3, 2023", "title": "", "body": "I gave this linen tablecloth five stars.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Dana", "rating": 5, "date": "Dec 3, 2022", "title": "", "body": "The tablecloth is great, and the color is true to what I expected.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Diana", "rating": 5, "date": "Nov 18, 2022", "title": "", "body": "The tablecloth quality is superb: soft but stable, cut straight, with color I liked and a 1 1/4 inch mitered hem that gives the edges a solid, finished look. It was exactly what I expected, and I would order another, especially knowing I am supporting someone in Ukraine.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Denise", "rating": 1, "date": "Nov 12, 2022", "title": "", "body": "I did not get the color I ordered. The shop insisted it was correct, but everyone in my house could see it was wrong. I ordered Golden and got something that looked like Golden Brown, then the return shipping and tax situation made me even more upset.", "sentiment": -1.0, "category": "디자인"}, {"reviewer": "leslie", "rating": 5, "date": "Oct 17, 2022", "title": "", "body": "The linen has a nice weight and the hemming is done well.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Jun 19, 2022", "title": "", "body": "I left five stars for this linen tablecloth.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Patti", "rating": 5, "date": "May 24, 2022", "title": "", "body": "Five stars for my tablecloth order.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Sara", "rating": 5, "date": "Mar 14, 2022", "title": "", "body": "I rated this tablecloth five stars.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Marissa", "rating": 5, "date": "Feb 28, 2022", "title": "", "body": "My tablecloth order earned five stars from me.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Peg", "rating": 5, "date": "Feb 16, 2022", "title": "", "body": "This tablecloth was exactly what I wanted.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Janet", "rating": 5, "date": "Feb 9, 2022", "title": "", "body": "The linens are beautifully made and true to color. I had a small ordering hiccup, but customer service was excellent, so I would buy again.", "sentiment": 1.0, "category": "재구매 의향"}, {"reviewer": "Valeria", "rating": 5, "date": "Feb 3, 2022", "title": "", "body": "The tablecloth met my quality expectations, and customer service was quick and brilliant about sending color photos to help me choose. If I need more tablecloths or napkins, I would come back to this seller.", "sentiment": 1.0, "category": "재구매 의향"}, {"reviewer": "Etsy buyer", "rating": 4, "date": "Jan 26, 2022", "title": "", "body": "The quality is beautiful. The color reads more deep grey than the olive I expected, but it still works in my room.", "sentiment": 0.8, "category": "물품의 질"}, {"reviewer": "clairefullerton", "rating": 5, "date": "Dec 27, 2021", "title": "", "body": "I love the Golden tablecloth. It works with several table settings, feels like a timeless quality piece, has careful borders and stitching, and arrived quickly.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "clairefullerton", "rating": 5, "date": "Dec 27, 2021", "title": "", "body": "My moss green 140*200см tablecloth is gorgeous. The color and quality feel excellent, the bordered edges look clean, and the stitching is flawless.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Caroline", "rating": 5, "date": "Dec 16, 2021", "title": "", "body": "My burnt orange 100*200см linen tablecloth is amazing quality, arrived very quickly, and I am over the moon with it.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "suzy", "rating": 5, "date": "Dec 15, 2021", "title": "", "body": "The sage 140*240см linen tablecloth is gorgeous, and I already ordered another one in a larger size.", "sentiment": 1.0, "category": "재구매 의향"}, {"reviewer": "Charlotte", "rating": 4, "date": "Nov 15, 2021", "title": "", "body": "I love the olive color and the quality, but I wish the 120*300см tablecloth were a few inches wider because it barely covers my dining table.", "sentiment": 0.0, "category": "디자인"}, {"reviewer": "Austin", "rating": 5, "date": "Nov 13, 2021", "title": "", "body": "Good good good good good.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Neasa", "rating": 5, "date": "Nov 9, 2021", "title": "", "body": "I hoped my nude 140*250см cloth would arrive before November 18, and it got to me on November 4. I was thrilled; the quality is excellent and the Nude color is lovely.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Sarah", "rating": 5, "date": "Oct 28, 2021", "title": "", "body": "The burnt orange 140*240см color is beautiful. It is browner than it looked online, which I actually like because it is perfect for a Thanksgiving table.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Oct 26, 2021", "title": "", "body": "My natural softened 90*90см tablecloth is great, and I would buy it again.", "sentiment": 1.0, "category": "재구매 의향"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Oct 26, 2021", "title": "", "body": "I bought two colors, including moss green in 90*90см, and they shipped very fast. The quality is great and the color matched the photos.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Meredith", "rating": 5, "date": "Oct 20, 2021", "title": "", "body": "The beige 120*170см tablecloth is nice, but the color did not work in my kitchen. International return or exchange shipping was too expensive, so I kept it; I would choose a darker color next time to hide stains between washes.", "sentiment": -0.5, "category": "디자인"}, {"reviewer": "Danise", "rating": 5, "date": "Oct 16, 2021", "title": "", "body": "What a GORGEOUS dusty blue 140*300см linen tablecloth! The linen quality is exceptional, the finishing is perfect, and because my dining table is unusually long I am planning to order more.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Sarah", "rating": 5, "date": "Oct 5, 2021", "title": "", "body": "The natural softened 140*200см linen is nicely made and shipped fast.", "sentiment": 0.8, "category": "물품의 질"}, {"reviewer": "Sarah", "rating": 5, "date": "Oct 5, 2021", "title": "", "body": "The moss green 140*200см color is really gorgeous, the tablecloth is nicely made, and shipping was fast.", "sentiment": 1.0, "category": "디자인"}, {"reviewer": "Etsy buyer", "rating": 5, "date": "Sep 26, 2021", "title": "", "body": "Shipping was super fast, the quality is amazing!!!!! Great seller!!!!", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Laurel", "rating": 5, "date": "Sep 24, 2021", "title": "", "body": "I ordered the olive 140*240см tablecloth and left it five stars.", "sentiment": 0.8, "category": "물품의 질"}, {"reviewer": "Cathy", "rating": 5, "date": "Aug 24, 2021", "title": "", "body": "I have not used the burgundy 120*260см tablecloth yet because I bought it for gatherings, but the color is rich, it came quickly, and it was packaged nicely.", "sentiment": 0.8, "category": "디자인"}, {"reviewer": "Katelynn", "rating": 5, "date": "Aug 16, 2021", "title": "", "body": "I ordered the dusty pink 140*260см tablecloth and left it five stars.", "sentiment": 0.8, "category": "물품의 질"}, {"reviewer": "Marilyn", "rating": 5, "date": "Aug 2, 2021", "title": "", "body": "The seller helped solve my purchase issue right away, and I will do an exchange. I am happy with the transaction because the response was immediate and the products are very good.", "sentiment": 1.0, "category": "물품의 질"}, {"reviewer": "Katelynn", "rating": 5, "date": "Jul 20, 2021", "title": "", "body": "I ordered the mauve brown 140*300см tablecloth and left it five stars.", "sentiment": 0.8, "category": "물품의 질"}, {"reviewer": "Sunny", "rating": 5, "date": "Jul 12, 2021", "title": "", "body": "I love the golden brown fabric and color, and shipping was fast too.", "sentiment": 1.0, "category": "디자인"}]</script>
+<script>
+const REVIEWS = JSON.parse(document.getElementById('reviewData').textContent);
+
+(function(){
+  const c = document.getElementById('stars');
+  for(let i=0;i<80;i++){
+    const s = document.createElement('div');
+    s.className = 'star';
+    const sz = Math.random()*2+1;
+    s.style.cssText = 'width:'+sz+'px;height:'+sz+'px;top:'+(Math.random()*55)+'%;left:'+(Math.random()*100)+'%;--t:'+(2+Math.random()*4)+'s;--o:'+(0.3+Math.random()*0.7)+';animation-delay:'+(Math.random()*5)+'s;';
+    c.appendChild(s);
+  }
+})();
+
+document.querySelectorAll('.cat-tab').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    document.querySelectorAll('.cat-pane').forEach(p => p.classList.remove('active'));
+    document.querySelector('.cat-pane[data-pane="'+target+'"]').classList.add('active');
+    setTimeout(animateBars, 50);
+  });
+});
+
+document.querySelectorAll('.nav-links a').forEach(a => {
+  a.addEventListener('click', (e) => {
+    const href = a.getAttribute('href');
+    if(href === '#cat-home' || href === '#cat-beauty' || href === '#cat-office' || href === '#cat-kitchen'){
+      const tab = href.replace('#cat-','');
+      document.querySelectorAll('.cat-tab').forEach(b => b.classList.remove('active'));
+      document.querySelector('.cat-tab[data-tab="'+tab+'"]').classList.add('active');
+      document.querySelectorAll('.cat-pane').forEach(p => p.classList.remove('active'));
+      document.querySelector('.cat-pane[data-pane="'+tab+'"]').classList.add('active');
+      setTimeout(animateBars, 200);
+    }
+  });
+});
+
+function animateBars(){
+  document.querySelectorAll('.cat-bar-fill').forEach(b => {
+    const pct = b.dataset.pct;
+    const rect = b.getBoundingClientRect();
+    if(rect.top < window.innerHeight + 200 && rect.bottom > -200){
+      b.style.width = pct + '%';
+    }
+  });
+}
+
+window.addEventListener('load', () => { setTimeout(animateBars, 300); });
+window.addEventListener('scroll', animateBars);
+
+const reviewListEl = document.getElementById('reviewList');
+const reviewCountEl = document.getElementById('reviewCount');
+let filterState = { cat: 'all', rating: 'all' };
+
+function categoryClass(cat){
+  if(cat === '디자인') return 'tag-design';
+  if(cat === '물품의 질') return 'tag-quality';
+  if(cat === '재구매 의향') return 'tag-repurchase';
+  if(cat === '가성비') return 'tag-value';
+  if(cat === '내구도') return 'tag-durability';
+  return 'tag-quality';
+}
+
+function escapeHtml(s){
+  return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+function renderReviews(){
+  let filtered = REVIEWS;
+  if(filterState.cat !== 'all') filtered = filtered.filter(r => r.category === filterState.cat);
+  if(filterState.rating !== 'all'){
+    if(filterState.rating === 'neg') filtered = filtered.filter(r => r.sentiment < 0);
+    else filtered = filtered.filter(r => r.rating === parseInt(filterState.rating));
+  }
+  reviewCountEl.textContent = filtered.length + '개';
+  if(filtered.length === 0){
+    reviewListEl.innerHTML = '<p style="text-align:center;padding:2rem;color:rgba(245,192,107,0.6);font-style:italic;">필터 조건에 맞는 리뷰가 없습니다.</p>';
+    return;
+  }
+  reviewListEl.innerHTML = filtered.map(r => {
+    const stars = '★'.repeat(r.rating) + '☆'.repeat(5 - r.rating);
+    const sentClass = r.sentiment < 0 ? 'sent-neg' : (r.sentiment > 0.5 ? 'sent-pos' : '');
+    return '<div class="review-card"><div class="review-meta">'
+      + '<span class="review-author">' + escapeHtml(r.reviewer || 'Anonymous') + '</span>'
+      + '<span class="review-stars">' + stars + '</span>'
+      + '<span class="review-date">' + escapeHtml(r.date) + '</span>'
+      + '<span class="review-tag ' + categoryClass(r.category) + '">' + escapeHtml(r.category) + '</span>'
+      + '<span class="review-sentiment ' + sentClass + '">sentiment: ' + r.sentiment.toFixed(2) + '</span>'
+      + '</div><div class="review-body">' + escapeHtml(r.body) + '</div></div>';
+  }).join('');
+}
+
+document.querySelectorAll('.filter-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const filter = btn.dataset.filter;
+    const value = btn.dataset.value;
+    document.querySelectorAll('.filter-btn[data-filter="'+filter+'"]').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    filterState[filter] = value;
+    renderReviews();
+  });
+});
+
+renderReviews();
+
+document.addEventListener('DOMContentLoaded', () => {
+  if(window.Chart){
+    new Chart(document.getElementById('catChart'), {
+      type: 'doughnut',
+      data: {
+        labels: ['물품의 질', '디자인', '재구매 의향', '가성비', '내구도'],
+        datasets: [{
+          data: [65, 24, 9, 1, 1],
+          backgroundColor: ['#E8760A','#9B6FD0','#80E0A0','#D85A18','#90B0E0'],
+          borderColor: 'rgba(26,10,0,0.4)', borderWidth: 2, hoverOffset: 8
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false, cutout: '60%',
+        plugins: {
+          legend: { position: 'bottom', labels: { color: 'rgba(253,232,196,0.8)', font: { size: 11 }, boxWidth: 10, padding: 8 } },
+          tooltip: { backgroundColor: 'rgba(26,10,0,0.92)', titleColor: '#FAD89A', bodyColor: 'rgba(253,232,196,0.85)', borderColor: 'rgba(245,166,35,0.3)', borderWidth: 1, padding: 10 }
+        }
+      }
+    });
+    new Chart(document.getElementById('ratingChart'), {
+      type: 'bar',
+      data: {
+        labels: ['★5', '★4', '★3', '★2', '★1'],
+        datasets: [{
+          label: '리뷰 수',
+          data: [88, 9, 0, 0, 3],
+          backgroundColor: ['#F5A623','#E8760A','#A04020','#7A2840','#C03020'],
+          borderRadius: 6, borderSkipped: false
+        }]
+      },
+      options: {
+        responsive: true, maintainAspectRatio: false,
+        scales: {
+          x: { ticks: { color: 'rgba(245,192,107,0.8)', font: { size: 12 } }, grid: { color: 'rgba(245,166,35,0.08)' } },
+          y: { ticks: { color: 'rgba(245,192,107,0.7)', font: { size: 11 } }, grid: { color: 'rgba(245,166,35,0.08)' }, beginAtZero: true }
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: { backgroundColor: 'rgba(26,10,0,0.92)', titleColor: '#FAD89A', bodyColor: 'rgba(253,232,196,0.85)', borderColor: 'rgba(245,166,35,0.3)', borderWidth: 1, padding: 10 }
+        }
+      }
+    });
+  }
+});
+</script>
+</body>
+</html>
